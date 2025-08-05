@@ -1,0 +1,206 @@
+
+-- SERVICES
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+
+math.randomseed(tick())
+
+-- PET TABLE (EXTENDED)
+local petChances = {
+    ["Common Egg"] = {"Dog", "Bunny", "Golden Lab"},
+    ["Uncommon Egg"] = {"Cat", "Chicken", "Black Bunny", "Deer"},
+    ["Rare Egg"] = {"Pig", "Monkey", "Rooster", "Spotted Deer"},
+    ["Night Egg"] = {"Frog", "Hedgehog", "Mole", "Echo Frog", "Night Owl", "Raccoon"},
+    ["Dinosaur Egg"] = {"Raptor", "Triceratops", "Stegosaurus", "T-Rex"},
+    ["Primal Egg"] = {"Parasaurolophus", "Iguanodon", "Pachycephalosaurus"},
+    ["Zen Egg"] = {"Shiba Inu", "Nihonzaru", "Tanuki", "Kitsune"},
+    ["Paradise Egg"] = {"Ostrich", "Peacock", "Capybara", "Mimic Octopus"},
+    ["Bug Egg"] = {"Dragonfly"},
+}
+
+local ESP_ENABLED = true
+local AUTO_RANDOM = true
+
+local divinePets = {
+    ["Raccoon"] = true,
+    ["Dragonfly"] = true,
+    ["Mimic Octopus"] = true,
+    ["Kitsune"] = true,
+    ["T-Rex"] = true,
+}
+
+-- GUI SETUP
+local mainGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+mainGui.Name = "Pet Randomizer by Jmcxz"
+
+local frame = Instance.new("Frame", mainGui)
+frame.Size = UDim2.new(0, 280, 0, 260)
+frame.Position = UDim2.new(0, 40, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+frame.BorderSizePixel = 0
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = Color3.fromRGB(255, 0, 130)
+stroke.Thickness = 2
+
+local title = Instance.new("TextLabel", frame)
+title.Text = "Pet Randomizer by Jmcxz 🔥"
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+
+RunService.RenderStepped:Connect(function()
+    local t = tick()
+    local pulse = 0.5 + 0.5 * math.sin(t * 2)
+    title.TextColor3 = Color3.fromRGB(255, math.floor(100 + pulse * 155), 255)
+end)
+
+local dragging = false
+local dragOffset
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragOffset = Vector2.new(mouse.X - frame.Position.X.Offset, mouse.Y - frame.Position.Y.Offset)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+RunService.RenderStepped:Connect(function()
+    if dragging then
+        frame.Position = UDim2.new(0, mouse.X - dragOffset.X, 0, mouse.Y - dragOffset.Y)
+    end
+end)
+
+local function getRarityInfo(petName)
+    if divinePets[petName] then
+        return "[Divine]", Color3.fromRGB(255, 215, 0)
+    end
+    return "[Normal]", Color3.fromRGB(255, 255, 255)
+end
+
+local function clearESP(model)
+    for _, gui in pairs(CoreGui:GetChildren()) do
+        if gui:IsA("BillboardGui") and gui.Name == "PetESP" and gui.Adornee == model:FindFirstChildWhichIsA("BasePart") then
+            gui:Destroy()
+        end
+    end
+end
+
+local function showPetESP(model, name)
+    if not ESP_ENABLED then return end
+    local part = model:FindFirstChildWhichIsA("BasePart")
+    if not part then return end
+
+    clearESP(model)
+
+    local espGui = Instance.new("BillboardGui")
+    espGui.Name = "PetESP"
+    espGui.Adornee = part
+    espGui.Size = UDim2.new(0, 200, 0, 60)
+    espGui.StudsOffset = Vector3.new(0, 3, 0)
+    espGui.AlwaysOnTop = true
+    espGui.Parent = CoreGui
+
+    local petOnly = name:match("→ (.+)")
+    local rarityTag, textColor = getRarityInfo(petOnly)
+
+    local line1 = Instance.new("TextLabel", espGui)
+    line1.Size = UDim2.new(1, 0, 0.5, 0)
+    line1.Position = UDim2.new(0, 0, 0, 0)
+    line1.BackgroundTransparency = 1
+    line1.Font = Enum.Font.GothamBold
+    line1.TextScaled = true
+    line1.TextColor3 = textColor
+    line1.Text = rarityTag .. " " .. name
+
+    local line2 = Instance.new("TextLabel", espGui)
+    line2.Size = UDim2.new(1, 0, 0.5, 0)
+    line2.Position = UDim2.new(0, 0, 0.5, 0)
+    line2.BackgroundTransparency = 1
+    line2.Font = Enum.Font.Gotham
+    line2.TextScaled = true
+    line2.TextColor3 = Color3.new(0.8, 0.8, 0.8)
+
+    for _, pet in ipairs(player.Character and player.Character:GetChildren() or {}) do
+        if pet.Name == petOnly then
+            local weight = pet:FindFirstChild("Weight")
+            local age = pet:FindFirstChild("Age")
+            if weight and age then
+                line2.Text = "[" .. string.format("%.2f", weight.Value) .. " KG] [Age " .. age.Value .. "]"
+            end
+        end
+    end
+
+    if petOnly == "Mimic Octopus" then
+        local mimicFrame = Instance.new("Frame", espGui)
+        mimicFrame.Size = UDim2.new(1, 0, 0, 4)
+        mimicFrame.Position = UDim2.new(0, 0, 1, -4)
+        mimicFrame.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+        Instance.new("UICorner", mimicFrame).CornerRadius = UDim.new(1, 0)
+    end
+
+    if rarityTag == "[Divine]" then
+        local glow = Instance.new("UIStroke", line1)
+        glow.Color = textColor
+        glow.Thickness = 2
+        glow.Transparency = 0.2
+
+        local borderFrame = Instance.new("Frame", espGui)
+        borderFrame.Size = UDim2.new(1, 0, 1, 0)
+        borderFrame.BackgroundTransparency = 1
+
+        local neonStroke = Instance.new("UIStroke", borderFrame)
+        neonStroke.Color = textColor
+        neonStroke.Thickness = 3
+        neonStroke.Transparency = 0.1
+        neonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+        RunService.RenderStepped:Connect(function()
+            neonStroke.Thickness = 2.5 + math.sin(tick() * 5)
+        end)
+    end
+end
+
+
+
+local function applyMimicVisualToPet(petModel)
+    local myMimic = nil
+
+    -- Scan your character or garden for the real Mimic Octopus model
+    for _, obj in pairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj.Name == "Mimic Octopus" then
+            myMimic = obj:Clone()
+            break
+        end
+    end
+
+    if myMimic and petModel then
+        -- Clear current appearance
+        for _, part in ipairs(petModel:GetChildren()) do
+            if part:IsA("BasePart") or part:IsA("MeshPart") then
+                part:Destroy()
+            end
+        end
+
+        -- Move all parts from the clone into the pet model
+        for _, part in ipairs(myMimic:GetChildren()) do
+            if part:IsA("BasePart") or part:IsA("MeshPart") then
+                part.Parent = petModel
+            end
+        end
+
+        myMimic:Destroy() -- Clean up clone
+    end
+end
